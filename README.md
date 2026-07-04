@@ -1,41 +1,46 @@
-# Ray IDE
+# SCCE (Short-Chaining Command Engine)
 
-> High-velocity development environment focused on zero-friction workflow efficiency.
+> A hyper-compact script compiler for rapid file-system and project automation.
 
 ![Rust](https://shields.io/badge/Rust-v.1.96.0-c52022?labelColor=8e181a&logo=rust&logoColor=ffffff)
 
 ## Overview
 
-Ray IDE is a minimalist, keyboard-centric development environment built in Rust. The architecture enforces a strict separation of concerns, eliminating standard sidebar layouts to optimize visual real estate and cognitive focus. Controls and data streams are delivered directly to the active cursor context.
+SCCE is a Rust-based command engine designed to replace verbose shell scripts with dense, chainable micro-primitives. It allows developers to execute complex operational phases—such as file creation, directory management, and context-aware path resolution—using macro-expressions under 50 characters.
 
 ## Core Concepts
 
-### 1. OMNI (Overlay-Modal Navigation Interface)
-OMNI completely replaces the traditional sidebar file tree with an elegant, transient overlay system. Instead of hunting through nested folders at the edges of the screen, developers interact with project architecture exactly where their cursor focus is.
-*   **Keyboard Flow:** A swift, centered modal overlay triggered by hotkeys. It uses fuzzy matching, recent history, and contextual wildcards to open, move, or delete files without leaving the home row.
-*   **Mouse Flow:** A context-aware pie menu overlay that appears at the cursor location. Swiping in a geometric direction triggers rapid file manipulation, utilizing muscle memory rather than precise clicking.
+### 1. Micro-Primitives
+Core commands are mapped to 1–5 character glyphs to minimize keystrokes:
+*   `cf`: Create File
+*   `cd`: Create Directory
+*   `rm`: Remove File/Directory
+*   `mv`: Move/Rename
+*   `cp`: Copy
 
-### 2. SCCE (Short-Chaining Command Engine)
-The SCCE is a hyper-compact script compiler embedded directly into the IDE's command architecture. It allows developers to construct massive system, Git, and project automation scenarios using macro-expressions under 50 characters.
-*   **Micro-Primitives:** Core commands are mapped to dense 1–5 character glyphs (e.g., `cf` for Create File, `rm` for Remove).
-*   **Chain Reactions:** Primitives are strung together sequentially using `;`. A single short sequence can execute multiple complex operational phases back-to-back.
-*   **Contextual Blobs:** The engine automatically parses current buffer context, active selections, and smart wildcards. This eliminates the need to manually type out long, static file paths.
+### 2. Chain Reactions
+Primitives are strung together sequentially using `;`. The engine executes them in order, allowing for multi-step workflows in a single line.
+*   **Example:** `cf@r -e=rs "main"; cd@r "src"` 
+    *(Creates a Rust file in the root, then creates a src directory in the root)*
 
-### 3. Core Philosophy: The Zero-Friction Workspace
-1.  **Eyes in the Center:** Information and controls come to the user's cursor; the user never hunts for UI elements at the screen borders.
-2.  **Dense, Not Complex:** Power users can execute complex DevOps and file-system workflows faster than writing a standard shell script.
-3.  **Visual Elegance:** When idle, the UI overlays disappear completely, leaving a clean, zero-distraction view of the codebase.
+### 3. Contextual Resolution
+The engine uses "Location Blobs" to resolve paths without typing full directories:
+*   `@r`: Resolves to the Project Root.
+*   `@m`: Resolves to a Manual path provided in arguments.
+*   **(Default)**: Resolves to the Current Working Directory (CWD).
 
-## Roadmap
+## Usage
 
-| Phase / Milestone                  | Status     | Priority   | Description                                                                                    |
-| :--------------------------------- | :--------- | :--------- | :--------------------------------------------------------------------------------------------- |
-| **Phase 1: Core Engine**           | ✅ Complete | 🔴 Critical | Implementation of runtime primitives, SCCE core foundation, and base IO commands.              |
-| **Phase 2: UI & Base Editor**      | 🗓️ Planned  | 🟠 High     | Initialization of the OMNI rendering layer and standard text buffer manipulation.              |
-| **Phase 3: Subsystem Integration** | 🗓️ Planned  | 🟡 Medium   | Embedding LSP client infrastructure, native Git bindings, and terminal emulation.              |
-| **Phase 4: Utility Optimization**  | 🗓️ Planned  | 🟡 Medium   | Refinement and performance profiling of integrated LSP, terminal, and Git utilities.           |
-| **Phase 5: Diagnostics**           | 🗓️ Planned  | 🟡 Medium   | Implementation of native debugging abstractions and protocol integration.                      |
-| **Phase 6: Contextual Indexing**   | 🗓️ Planned  | 🟢 Low      | Implementation of project-wide analysis engines for symbols, dependencies, and automated docs. |
+Run the engine by passing your command string as an argument:
+
+```bash
+./scce-linux-x86_64 "cf@r -e=rs main; cd@r src"
+```
+
+To see all available commands and scripts:
+```bash
+./scce-linux-x86_64 help
+```
 
 ## License
 
