@@ -210,10 +210,90 @@ fn handle_copy(ctx: &EngineContext, cmd: &Command) -> Result<(), ScceError> {
 
 // Wiring and registering all handlers
 
+fn common_locations() -> Vec<crate::registry::LocationDefinition> {
+    use crate::registry::LocationDefinition;
+    vec![
+        LocationDefinition {
+            glyph: "@r",
+            description: "Project root (from context)",
+        },
+        LocationDefinition {
+            glyph: "@m",
+            description: "Manual path (last argument)",
+        },
+        LocationDefinition {
+            glyph: "unset",
+            description: "When unset, location is defaulted to CWD",
+        },
+    ]
+}
+
+// Wiring and registering all handlers
 pub fn register(reg: &mut crate::registry::CommandRegistry) {
-    reg.register("cf", handle_create_file, "Create a new file");
-    reg.register("cd", handle_create_folder, "Create a new directory");
-    reg.register("rm", handle_remove, "Remove a file/directory");
-    reg.register("mv", handle_move, "Move a file/directory");
-    reg.register("cp", handle_copy, "Copy a file/directory");
+    use crate::registry::FlagDefinition;
+
+    let locs = common_locations();
+
+    // 1. Create File
+    reg.register(
+        "cf",
+        handle_create_file,
+        "Create a new file",
+        locs.clone(),
+        vec![
+            FlagDefinition {
+                glyph: "e",
+                description: "Set file extension (e.g., -e=rs)",
+            },
+            FlagDefinition {
+                glyph: "p",
+                description: "Create parent directories if they don't exist",
+            },
+        ],
+    );
+
+    // 2. Create Directory
+    reg.register(
+        "cd",
+        handle_create_folder,
+        "Create a new directory",
+        locs.clone(),
+        vec![FlagDefinition {
+            glyph: "p",
+            description: "Create parent directories if they don't exist",
+        }],
+    );
+
+    // 3. Remove
+    reg.register(
+        "rm",
+        handle_remove,
+        "Remove a file/directory",
+        locs.clone(),
+        vec![], // No flags currently implemented for remove
+    );
+
+    // 4. Move
+    reg.register(
+        "mv",
+        handle_move,
+        "Move a file/directory",
+        locs.clone(),
+        vec![FlagDefinition {
+            glyph: "p",
+            description: "Create parent directories for destination",
+        }],
+    );
+
+    // 5. Copy
+    reg.register(
+        "cp",
+        handle_copy,
+        "Copy a file/directory",
+        locs.clone(),
+        vec![FlagDefinition {
+            glyph: "p",
+            description: "Create parent directories for destination",
+        }],
+    );
 }

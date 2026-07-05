@@ -8,9 +8,22 @@ use crate::{
 
 pub type CommandHandler = fn(&EngineContext, &Command) -> Result<(), ScceError>;
 
+pub struct FlagDefinition {
+    pub glyph: &'static str,
+    pub description: &'static str,
+}
+
+#[derive(Clone)]
+pub struct LocationDefinition {
+    pub glyph: &'static str,
+    pub description: &'static str,
+}
+
 pub struct CommandDefinition {
     pub handler: CommandHandler,
     pub description: &'static str,
+    pub locations: Vec<LocationDefinition>,
+    pub flags: Vec<FlagDefinition>,
 }
 
 pub struct CommandRegistry {
@@ -24,12 +37,21 @@ impl CommandRegistry {
         }
     }
 
-    pub fn register(&mut self, action: &'static str, handler: CommandHandler, desc: &'static str) {
+    pub fn register(
+        &mut self,
+        action: &'static str,
+        handler: CommandHandler,
+        desc: &'static str,
+        locations: Vec<LocationDefinition>,
+        flags: Vec<FlagDefinition>,
+    ) {
         self.handlers.insert(
             action,
             CommandDefinition {
                 handler,
                 description: desc,
+                locations,
+                flags,
             },
         );
     }
@@ -39,13 +61,31 @@ impl CommandRegistry {
     }
 
     pub fn print_list(&self) {
-        if self.handlers.len() == 0 {
+        if self.handlers.is_empty() {
             println!("No commands available");
             return;
         }
+
         println!("\n--- Available Commands ---");
         for (glyph, def) in &self.handlers {
             println!("  {:<5} : {}", glyph, def.description);
+
+            // Only print locations if they exist
+            if !def.locations.is_empty() {
+                println!("        Locations:");
+                for loc in &def.locations {
+                    println!("          {:<5} : {}", loc.glyph, loc.description);
+                }
+            }
+
+            // Print the newly added flags!
+            if !def.flags.is_empty() {
+                println!("        Flags:");
+                for flag in &def.flags {
+                    println!("          -{:<5} : {}", flag.glyph, flag.description);
+                }
+            }
+            println!(); // Empty line for readability between commands
         }
     }
 }
