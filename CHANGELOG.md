@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-08-12
+
+### Added
+- Command categories: `CommandDefinition` now carries a `category: &'static str`, set once per module via a `const CATEGORY` and threaded through every `reg.register(...)` call. `scce help` groups commands by category.
+- `src/commands/shared.rs`: extracted `common_locations`, `resolve_base_dir`, `ensure_parents` (moved from `io.rs`) plus a new `run_external` helper that every external-tool wrapper funnels through for consistent, injection-safe process spawning and error handling.
+- `src/commands/git.rs`: 15 commands (`gi`, `gcl`, `ga`, `gc`, `gp`, `gl`, `gb`, `gs`, `gd`, `gm`, `gr`, `gt`, `gco`, `gst`, `glo`). All invocations are prefixed with `--no-pager` to prevent hangs when run non-interactively or from the TUI.
+- `src/commands/docker.rs`: 11 commands, split between directory-scoped build/compose commands (`db`, `dcu`, `dcd`) and daemon-scoped commands with no location (`dr`, `ds`, `de`, `dl`, `di`, `dp`, `drm`, `drmi`).
+- `src/commands/package.rs`: 6 commands (`pi`, `pu`, `pud`, `pb`, `pt`, `pr`) that auto-detect cargo/npm/pip from the manifest file present in the resolved directory and map to each tool's real CLI syntax.
+- `src/commands/archive.rs`: 4 commands (`az`, `uz`, `at`, `ut`) wrapping `zip`/`unzip`/`tar`.
+- `src/commands/text.rs`: 5 commands (`ct`, `ap`, `fr`, `se`, `ln`) implemented natively via `std::fs`/`std::io` rather than shelling out, for cross-platform portability. Recursive search (`se`) is depth-guarded (`MAX_SEARCH_DEPTH = 32`) against pathological directory structures, and lowercases its query once up front rather than per line.
+- 41 new commands total, bringing the registry to 46 across 6 categories, none needing a location unless the operation is genuinely directory-scoped.
+
+### Fixed
+- Documented a tokenizer quoting limitation in the README: a `"` appearing mid-token drops everything before it, so a flag value containing spaces must be written as `"-m=value with spaces"` (whole token quoted), not `-m="value with spaces"`. Corrected the existing Flags & Parameters example and the Git Workflow usage example to match.
+
 ## [0.2.1] - 2026-08-12
 
 ### Added

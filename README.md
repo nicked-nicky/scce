@@ -4,7 +4,7 @@
 ![License](https://shields.io/badge/License-MIT-blue)
 ![Status](https://shields.io/badge/Status-Alpha-orange)
 ![Build](https://shields.io/badge/Build-Passing-success)
-![Version](https://shields.io/badge/Version-0.2.1-lightgrey)
+![Version](https://shields.io/badge/Version-0.3.0-lightgrey)
 
 > **A hyper-compact script automation engine for developers.** Define commands once, chain them densely, execute everywhere. Built for IDE integration and CLI-driven scripting.
 
@@ -37,6 +37,7 @@ cf@r -e=rs main; cd@r src; ga . "Initial commit"; gc
 - [Roadmap](#roadmap)
 - [Technical Architecture](#technical-architecture)
 - [Getting Started](#getting-started)
+- [Command Reference](#-command-reference)
 - [Usage Examples](#usage-examples)
 - [Contributing](#contributing)
 - [License](#license)
@@ -46,20 +47,22 @@ cf@r -e=rs main; cd@r src; ga . "Initial commit"; gc
 ## 🧠 Core Concepts
 
 ### 1. Micro-Primitives
-Commands are mapped to **1–5 character glyphs** for minimal keystroke overhead:
+Commands are mapped to **1–5 character glyphs** for minimal keystroke overhead, one real subcommand abbreviation per domain letter (`c*` file ops, `g*` git, `d*` docker, `p*` package, `a*`/`u*` archive):
 
 | Glyph | Command | Status |
 |-------|---------|--------|
 | `cf` | Create File | ✅ Done |
 | `cd` | Create Directory | ✅ Done |
 | `rm` | Remove File/Directory | ✅ Done |
-| `mv` | Move/Rename | ✅ Done |
-| `cp` | Copy | ✅ Done |
-| `ga` | Git Add | ⏳ Planned |
-| `gc` | Git Commit | ⏳ Planned |
-| `gp` | Git Push/Pull | ⏳ Planned |
-| `db` | Docker Build | ⏳ Planned |
-| `dr` | Docker Run | ⏳ Planned |
+| `ga` | Git Add | ✅ Done |
+| `gc` | Git Commit | ✅ Done |
+| `gp` | Git Push | ✅ Done |
+| `db` | Docker Build | ✅ Done |
+| `dr` | Docker Run | ✅ Done |
+| `pi` | Install a Package | ✅ Done |
+| `az` | Create a Zip Archive | ✅ Done |
+
+46 commands total across 6 categories — see [Command Reference](#-command-reference) for the full list, or run `scce help` (grouped by category) / browse the mode menu in the TUI.
 
 ### 2. Chain Reactions
 Commands are chained sequentially using `;`. The engine parses and executes them in order:
@@ -94,8 +97,10 @@ Flags modify command behavior using `-name=value` syntax:
 |------|---------|---------|
 | `-e=<ext>` | File extension | `cf -e=py script` |
 | `-p` | Create parent directories | `cf@m -p /a/b/c/file.txt` |
-| `-m=<msg>` | Message (git, etc.) | `gc -m="Commit message"` |
+| `-m=<msg>` | Message (git, etc.) | `gc "-m=Commit message"` |
 | `-f` | Force operation | `rm -f protected_file` |
+
+Note the last one: the tokenizer treats a quoted span as *everything between the quotes*, full stop — it doesn't glue a preceding `-m=` onto it. So a flag value with spaces needs the whole `-flag=value` wrapped in quotes (`"-m=Commit message"`), not just the value (`-m="Commit message"`, which silently drops the `-m=` and leaves "Commit message" as a stray positional argument).
 
 ### 5. Placeholders & Templates
 Scripts can embed **dynamic placeholders** (prefixed with `$`) to create reusable templates:
@@ -142,11 +147,15 @@ cf@r -e=rs main; cd@r src
 - 🔄 Loading a saved `.scce` script back into the builder or engine
 - 🔄 Execution history & dry-run mode
 
-### Phase 3: Command Expansion (v0.3.0)
+### Phase 3: Command Expansion (v0.3.0 — Current)
 - ✅ File operations: `rm`, `mv`, `cp`
-- ⏳ Git integration: `ga`, `gc`, `gp`, `gb`
-- ⏳ Docker integration: `db`, `dr`, `dps`
-- ⏳ Package management: `pm` (npm/cargo/pip auto-detect)
+- ✅ Git integration: 15 commands (`gi`, `ga`, `gc`, `gp`, `gl`, `gb`, `gs`, `gd`, `gm`, `gr`, `gt`, `gco`, `gst`, `glo`, `gcl`)
+- ✅ Docker integration: 11 commands (`db`, `dr`, `ds`, `de`, `dl`, `di`, `dp`, `drm`, `drmi`, `dcu`, `dcd`)
+- ✅ Package management: 6 commands (`pi`, `pu`, `pud`, `pb`, `pt`, `pr`) — auto-detects npm/cargo/pip
+- ✅ Archive operations: 4 commands (`az`, `uz`, `at`, `ut`) — wraps zip/tar
+- ✅ Text/content operations: 5 commands (`ct`, `ap`, `fr`, `se`, `ln`) — pure `std::fs`, no subprocess
+- ✅ Command categories: `help` output (and the registry itself) now groups commands by domain
+- ✅ Locations are opt-in per command — only registered where the command actually operates on a directory (e.g. `docker ps` takes none; `docker build` takes the standard set)
 
 ### Phase 4: Advanced Features (v0.4.0+)
 - ⏳ Conditional logic (`if`/`else`)
@@ -176,11 +185,13 @@ v0.2.x (Current)
 ├── Placeholder system (in progress)
 └── Loading saved scripts back into the builder (in progress)
 
-v0.3.0 (Q4 2026)
-├── Git command suite
-├── Docker integration
-├── Complete file operations
-└── Package manager abstraction
+v0.3.0 (Current)
+├── Git command suite (15 commands) ✅
+├── Docker integration (11 commands) ✅
+├── Package management (6 commands, npm/cargo/pip) ✅
+├── Archive operations (4 commands) ✅
+├── Text/content operations (5 commands) ✅
+└── Category-grouped help output ✅
 
 v0.4.0+ (2027+)
 ├── Conditional execution
@@ -204,9 +215,13 @@ src/
 ├── cli.rs           # One-shot CLI: `scce "cf@r main; cd@r src"`
 ├── commands/
 │   ├── mod.rs       # Command module registry
+│   ├── shared.rs    # resolve_base_dir, ensure_parents, run_external — used by every module below
 │   ├── io.rs        # File/directory operations (cf, cd, rm, mv, cp)
-│   ├── git.rs       # Git integration (planned)
-│   └── docker.rs    # Docker integration (planned)
+│   ├── git.rs       # Git integration (15 commands)
+│   ├── docker.rs    # Docker integration (11 commands)
+│   ├── package.rs   # npm/cargo/pip auto-detection (6 commands)
+│   ├── archive.rs   # zip/tar wrapping (4 commands)
+│   └── text.rs      # Pure std::fs text ops: cat, append, find/replace, search, symlink (5 commands)
 ├── tui/
 │   ├── mod.rs       # Terminal setup/teardown + event loop
 │   ├── app.rs       # State machine: command → location → flags → args → chain
@@ -309,6 +324,96 @@ Esc/q never quits — they just step back one screen, so you can freely back out
 
 ---
 
+## 📚 Command Reference
+
+All commands follow the same convention: directory-scoped commands take the standard `@r`/`@m`/CWD location set (skip it to default to CWD); commands that address a resource by name/id instead of a path (most Docker daemon commands) take none at all. Run `scce help` for this same list grouped and printed from the live registry.
+
+### IO
+
+| Glyph | Command | Locations | Flags |
+|-------|---------|-----------|-------|
+| `cf` | Create file | @r · @m · CWD | `-e=<ext>`, `-p` |
+| `cd` | Create directory | @r · @m · CWD | `-p` |
+| `rm` | Remove file/directory | @r · @m · CWD | — |
+| `mv` | Move/rename | @r · @m · CWD | `-p` |
+| `cp` | Copy | @r · @m · CWD | `-p` |
+
+### Git
+
+| Glyph | Command | Locations | Flags |
+|-------|---------|-----------|-------|
+| `gi` | Init repo | @r · @m · CWD | — |
+| `gcl` | Clone | @r · @m · CWD | `-b=<branch>` |
+| `ga` | Stage files | @r · @m · CWD | `-A` |
+| `gc` | Commit | @r · @m · CWD | `-m=<msg>`, `-amend` |
+| `gp` | Push | @r · @m · CWD | `-r=<remote>`, `-b=<branch>`, `-f` |
+| `gl` | Pull | @r · @m · CWD | `-r=<remote>`, `-b=<branch>` |
+| `gb` | Create/list branch | @r · @m · CWD | `-d` |
+| `gs` | Status | @r · @m · CWD | `-s` |
+| `gd` | Diff | @r · @m · CWD | `-staged` |
+| `gm` | Merge | @r · @m · CWD | `-no-ff` |
+| `gr` | Reset | @r · @m · CWD | `-hard`, `-soft` |
+| `gt` | Create/delete tag | @r · @m · CWD | `-d` |
+| `gco` | Checkout | @r · @m · CWD | `-b` |
+| `gst` | Stash | @r · @m · CWD | `-pop` |
+| `glo` | Log | @r · @m · CWD | `-n=<count>` |
+
+Every git command runs with `--no-pager` prefixed globally, so a subcommand that would normally invoke `less` (log, diff, ...) can't hang waiting for input that never comes — important when git is being driven from the TUI or a non-interactive script.
+
+### Docker
+
+| Glyph | Command | Locations | Flags |
+|-------|---------|-----------|-------|
+| `db` | Build image | @r · @m · CWD (build context) | `-t=<tag>`, `-f=<dockerfile>` |
+| `dcu` | Compose up | @r · @m · CWD | `-d` |
+| `dcd` | Compose down | @r · @m · CWD | `-v` |
+| `dr` | Run container | — | `-d`, `-n=<name>`, `-p=<host:container>`, `-v=<host:container>` |
+| `ds` | Stop container | — | — |
+| `de` | Exec into container | — | `-it` |
+| `dl` | Logs | — | `-f` |
+| `di` | List images | — | — |
+| `dp` | List containers | — | `-a` |
+| `drm` | Remove container | — | `-f` |
+| `drmi` | Remove image | — | `-f` |
+
+### Package (`pi`/`pu`/`pud`/`pb`/`pt`/`pr` — auto-detects npm/cargo/pip by manifest file at the resolved location)
+
+| Glyph | Command | Locations | Flags |
+|-------|---------|-----------|-------|
+| `pi` | Install dependency (or all) | @r · @m · CWD | `-D` dev dep, `-g` global |
+| `pu` | Uninstall dependency | @r · @m · CWD | `-g` global |
+| `pud` | Update dependencies | @r · @m · CWD | — |
+| `pb` | Build project | @r · @m · CWD | `-release` |
+| `pt` | Run tests | @r · @m · CWD | `-w=<pattern>` |
+| `pr` | Run a named script/bin | @r · @m · CWD | — |
+
+### Archive
+
+| Glyph | Command | Locations | Flags |
+|-------|---------|-----------|-------|
+| `az` | Create zip | @r · @m · CWD | — |
+| `uz` | Extract zip | @r · @m · CWD | `-o=<dir>` |
+| `at` | Create tar(.gz) | @r · @m · CWD | `-gz` |
+| `ut` | Extract tar | @r · @m · CWD | `-o=<dir>` |
+
+`zip`/`unzip` aren't bundled with Windows by default (unlike `tar`, which ships on Windows 10+, macOS, and Linux) — those two commands will surface a clear "not found on PATH" error there unless installed separately.
+
+### Text
+
+| Glyph | Command | Locations | Flags |
+|-------|---------|-----------|-------|
+| `ct` | Print file contents | @r · @m · CWD | `-n` line numbers |
+| `ap` | Append text to file | @r · @m · CWD | `-p` |
+| `fr` | Find & replace in file | @r · @m · CWD | `-all` |
+| `se` | Search text across files | @r · @m · CWD | `-i`, `-shallow` |
+| `ln` | Create symlink | @r · @m · CWD | `-p` |
+
+These run directly through `std::fs` rather than shelling out to `grep`/`ln`, since neither ships on every platform SCCE targets. `se` is depth-guarded (32 levels) as a safety net against pathological directory structures.
+
+**A known limitation:** every command in this reference that wraps an external tool (git/docker/npm/cargo/pip/zip/tar) inherits the engine's stdio, so output streams live rather than being buffered — fast, and lets you see progress bars/prompts. Running one from the TUI blocks the interface until the process exits, though, since chain execution is synchronous; a command that prompts for credentials (e.g. `gp` over HTTPS without cached creds) will wait for input same as it would in a plain terminal. This is fine for the one-shot CLI; it's a rough edge in the TUI worth revisiting later (background execution + a status spinner).
+
+---
+
 ## 📖 Usage Examples
 
 ### Example 1: Create a Rust Project Structure
@@ -316,17 +421,22 @@ Esc/q never quits — they just step back one screen, so you can freely back out
 scce "cf@r -e=toml Cargo; cf@r -e=rs main; cd@r src; cf lib; cd@r tests"
 ```
 
-### Example 2: Git Workflow (Planned)
+### Example 2: Git Workflow
 ```bash
-scce "ga . 'Implement feature'; gc -m='Add feature X'; gp origin main"
+scce "ga; gc \"-m=Add feature X\"; gp -r=origin -b=main"
 ```
 
-### Example 3: Docker Build & Run (Planned)
+### Example 3: Docker Build & Run
 ```bash
-scce "db -t=myapp .; dr -p=8080:3000 -n=app1 myapp"
+scce "db -t=myapp; dr -p=8080:3000 -n=app1 myapp"
 ```
 
-### Example 4: Template Script with Placeholders
+### Example 4: Package Install & Test (auto-detects npm/cargo/pip)
+```bash
+scce "pi; pt"
+```
+
+### Example 5: Template Script with Placeholders
 **Script file (my-project-init.scce):**
 ```json
 {
@@ -351,7 +461,7 @@ scce run my-project-init.scce
 scce run my-project-init.scce --MAIN_FILE=bin
 ```
 
-### Example 5: IDE Integration (Conceptual)
+### Example 6: IDE Integration (Conceptual)
 ```python
 # Inside VS Code extension
 from scce import ScceEngine, EngineContext
@@ -401,12 +511,15 @@ pub fn handle_my_command(ctx: &EngineContext, cmd: &Command) -> Result<(), ScceE
 }
 ```
 
-2. **Register in `src/commands/mod.rs`**:
+2. **Register in `src/commands/{category}.rs`'s own `register()` function** (each file registers its own commands under a single `const CATEGORY: &str = "...";`, then `commands/mod.rs::register_all()` calls every module in turn):
 ```rust
-registry.register(
+const CATEGORY: &str = "Misc";
+
+reg.register(
     "mc",
     handle_my_command,
     "Description of my command",
+    CATEGORY,
     vec![
         LocationDefinition { glyph: "r", description: "Root" },
     ],
@@ -449,11 +562,15 @@ registry.register(
 | Core engine | ✅ Stable | @current | Parsing, execution, logging |
 | IO commands | ✅ Stable | @current | cf, cd, rm, mv, cp all working |
 | TUI script builder | ✅ Stable | @current | Mode menu, command/location/flag/arg flow, chain execution & save |
+| Command categories | ✅ Stable | @current | 46 commands across IO/Git/Docker/Package/Archive/Text, grouped in `scce help` |
+| Git commands | ✅ Stable | @current | 15 commands, `--no-pager` guarded |
+| Docker integration | ✅ Stable | @current | 11 commands, daemon- and directory-scoped |
+| Package management | ✅ Stable | @current | Auto-detects cargo/npm/pip |
+| Archive commands | ✅ Stable | @current | zip/unzip/tar wrappers |
+| Text commands | ✅ Stable | @current | Native `std::fs`, no external deps |
 | Placeholder system | 📋 Design | — | Spec complete, awaiting implementation |
 | Script loading | 📋 Design | — | Reading saved .scce files back into the builder/engine |
-| Git commands | 📋 Design | — | Spec complete, awaiting implementation |
-| Docker integration | 📋 Design | — | Planned for v0.3.0 |
-| Tests | ❌ Missing | — | High priority for v0.3.0 |
+| Tests | ❌ Missing | — | High priority for v0.4.0 |
 
 ---
 

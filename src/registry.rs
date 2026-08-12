@@ -22,6 +22,11 @@ pub struct LocationDefinition {
 pub struct CommandDefinition {
     pub handler: CommandHandler,
     pub description: &'static str,
+    /// Which domain this command belongs to (e.g. "IO", "Git", "Docker").
+    /// Set once per file at registration time — every `register()` call in
+    /// a given `commands/*.rs` module passes the same value — and used to
+    /// group `help` output as the command roster grows.
+    pub category: &'static str,
     pub locations: Vec<LocationDefinition>,
     pub flags: Vec<FlagDefinition>,
 }
@@ -42,6 +47,7 @@ impl CommandRegistry {
         action: &'static str,
         handler: CommandHandler,
         desc: &'static str,
+        category: &'static str,
         locations: Vec<LocationDefinition>,
         flags: Vec<FlagDefinition>,
     ) {
@@ -50,6 +56,7 @@ impl CommandRegistry {
             CommandDefinition {
                 handler,
                 description: desc,
+                category,
                 locations,
                 flags,
             },
@@ -76,26 +83,37 @@ impl CommandRegistry {
             return;
         }
 
-        println!("\n--- Available Commands ---");
-        for (glyph, def) in &self.handlers {
-            println!("  {:<5} : {}", glyph, def.description);
+        // Group by category (using a BTreeMap so categories print in a
+        // stable, alphabetical order) with commands sorted by glyph inside
+        // each group, via `all()`.
+        let mut by_category: std::collections::BTreeMap<&'static str, Vec<(&'static str, &CommandDefinition)>> =
+            std::collections::BTreeMap::new();
+        for (glyph, def) in self.all() {
+            by_category.entry(def.category).or_default().push((glyph, def));
+        }
 
-            // Only print locations if they exist
-            if !def.locations.is_empty() {
-                println!("        Locations:");
-                for loc in &def.locations {
-                    println!("          {:<5} : {}", loc.glyph, loc.description);
-                }
-            }
+        for (category, defs) in &by_category {
+            println!("\n--- {} ---", category);
+            for (glyph, def) in defs {
+                println!("  {:<5} : {}", glyph, def.description);
 
-            // Print the newly added flags!
-            if !def.flags.is_empty() {
-                println!("        Flags:");
-                for flag in &def.flags {
-                    println!("          -{:<5} : {}", flag.glyph, flag.description);
+                // Only print locations if they exist
+                if !def.locations.is_empty() {
+                    println!("        Locations:");
+                    for loc in &def.locations {
+                        println!("          {:<5} : {}", loc.glyph, loc.description);
+                    }
                 }
+
+                // Print the newly added flags!
+                if !def.flags.is_empty() {
+                    println!("        Flags:");
+                    for flag in &def.flags {
+                        println!("          -{:<5} : {}", flag.glyph, flag.description);
+                    }
+                }
+                println!(); // Empty line for readability between commands
             }
-            println!(); // Empty line for readability between commands
         }
     }
 }
