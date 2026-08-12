@@ -49,6 +49,10 @@ pub struct FlagDef {
 pub struct CommandDef {
     pub action: String,
     pub description: String,
+    /// Which domain this command belongs to (e.g. "IO", "Git", "Docker"),
+    /// mirrored from `CommandDefinition::category`. Used to render grouped
+    /// section headers in the command list.
+    pub category: String,
     pub locations: Vec<LocationDef>,
     pub flags: Vec<FlagDef>,
 }
@@ -113,12 +117,13 @@ impl BuiltCommand {
 }
 
 fn snapshot_commands(registry: &CommandRegistry) -> Vec<CommandDef> {
-    registry
+    let mut commands: Vec<CommandDef> = registry
         .all()
         .into_iter()
         .map(|(action, def)| CommandDef {
             action: action.to_string(),
             description: def.description.to_string(),
+            category: def.category.to_string(),
             locations: def
                 .locations
                 .iter()
@@ -140,7 +145,14 @@ fn snapshot_commands(registry: &CommandRegistry) -> Vec<CommandDef> {
                 })
                 .collect(),
         })
-        .collect()
+        .collect();
+
+    // Group by category for display: sort by (category, action) instead of
+    // action alone, so the command list renders as contiguous per-category
+    // blocks.
+    commands.sort_by(|a, b| a.category.cmp(&b.category).then_with(|| a.action.cmp(&b.action)));
+
+    commands
 }
 
 /// Splits a raw input line into arguments, honoring `"quoted strings"` as a

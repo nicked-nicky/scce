@@ -147,16 +147,34 @@ fn draw_command_list(f: &mut Frame, app: &App, area: Rect) {
         return;
     }
 
-    let items: Vec<ListItem> = app
-        .commands
-        .iter()
-        .map(|c| {
-            ListItem::new(Line::from(vec![
-                Span::styled(format!("{:<6}", c.action), Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)),
-                Span::raw(c.description.clone()),
-            ]))
-        })
-        .collect();
+    // Commands arrive pre-sorted by (category, action), so a category
+    // header only needs to be inserted whenever the category changes.
+    // Headers are display-only — `app.command_index` still indexes into
+    // `app.commands` directly, so navigation skips over them for free.
+    // `selected_row` tracks where the currently-selected command ends up
+    // in the rendered (header-interspersed) list, so highlighting lines up.
+    let mut items: Vec<ListItem> = Vec::with_capacity(app.commands.len());
+    let mut selected_row = 0usize;
+    let mut last_category: Option<&str> = None;
+
+    for (i, c) in app.commands.iter().enumerate() {
+        if last_category != Some(c.category.as_str()) {
+            items.push(ListItem::new(Line::from(Span::styled(
+                format!("── {} ──", c.category),
+                Style::default().fg(MUTED).add_modifier(Modifier::BOLD),
+            ))));
+            last_category = Some(c.category.as_str());
+        }
+
+        if i == app.command_index {
+            selected_row = items.len();
+        }
+
+        items.push(ListItem::new(Line::from(vec![
+            Span::styled(format!("{:<6}", c.action), Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)),
+            Span::raw(c.description.clone()),
+        ])));
+    }
 
     let list = List::new(items)
         .block(Block::default().borders(Borders::ALL).title(" Select a Command "))
@@ -164,7 +182,7 @@ fn draw_command_list(f: &mut Frame, app: &App, area: Rect) {
         .highlight_symbol("➤ ");
 
     let mut state = ListState::default();
-    state.select(Some(app.command_index));
+    state.select(Some(selected_row));
 
     f.render_stateful_widget(list, area, &mut state);
 }

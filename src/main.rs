@@ -20,11 +20,6 @@ fn main() {
     if args.len() > 1 {
         let input = args[1..].join(" ");
 
-        if input == "h" || input == "help" {
-            engine.print_help();
-            return;
-        }
-
         cli::run(&engine, &ctx, &input);
     } else if let Err(e) = tui::run(&engine, &ctx) {
         eprintln!("[SCCE Error] Interactive CLI failed: {}", e);

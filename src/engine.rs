@@ -59,12 +59,4 @@ impl ScceEngine {
 
         Ok(())
     }
-
-    pub fn print_help(&self) {
-        println!("Ray IDE's SCCE");
-        self.commands.print_list();
-        println!();
-        self.scripts.print_list();
-        println!();
-    }
 }

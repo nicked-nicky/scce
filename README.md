@@ -4,7 +4,7 @@
 ![License](https://shields.io/badge/License-MIT-blue)
 ![Status](https://shields.io/badge/Status-Alpha-orange)
 ![Build](https://shields.io/badge/Build-Passing-success)
-![Version](https://shields.io/badge/Version-0.3.0-lightgrey)
+![Version](https://shields.io/badge/Version-0.3.1-lightgrey)
 
 > **A hyper-compact script automation engine for developers.** Define commands once, chain them densely, execute everywhere. Built for IDE integration and CLI-driven scripting.
 
@@ -62,7 +62,7 @@ Commands are mapped to **1–5 character glyphs** for minimal keystroke overhead
 | `pi` | Install a Package | ✅ Done |
 | `az` | Create a Zip Archive | ✅ Done |
 
-46 commands total across 6 categories — see [Command Reference](#-command-reference) for the full list, or run `scce help` (grouped by category) / browse the mode menu in the TUI.
+46 commands total across 6 categories — see [Command Reference](#-command-reference) for the full list, or browse the interactive TUI (`scce` with no arguments), which lists every command grouped by category.
 
 ### 2. Chain Reactions
 Commands are chained sequentially using `;`. The engine parses and executes them in order:
@@ -131,7 +131,7 @@ cf@r -e=rs main; cd@r src
 - ✅ Location resolution (@r, @m, CWD)
 - ✅ Flag parsing and handling (-e, -p)
 - ✅ Hierarchical logging system
-- ✅ Help/introspection output
+- ✅ Registry introspection: every command's description, locations, and flags are queryable metadata (used by the TUI, and by any future IDE tooling)
 
 ### Phase 2: Interactive CLI (v0.2.1 — Current)
 - ✅ Ratatui-based TUI script builder (`scce` with no arguments)
@@ -154,7 +154,7 @@ cf@r -e=rs main; cd@r src
 - ✅ Package management: 6 commands (`pi`, `pu`, `pud`, `pb`, `pt`, `pr`) — auto-detects npm/cargo/pip
 - ✅ Archive operations: 4 commands (`az`, `uz`, `at`, `ut`) — wraps zip/tar
 - ✅ Text/content operations: 5 commands (`ct`, `ap`, `fr`, `se`, `ln`) — pure `std::fs`, no subprocess
-- ✅ Command categories: `help` output (and the registry itself) now groups commands by domain
+- ✅ Command categories: the registry tags every command with a domain (IO/Git/Docker/Package/Archive/Text), and the TUI's command list groups by it
 - ✅ Locations are opt-in per command — only registered where the command actually operates on a directory (e.g. `docker ps` takes none; `docker build` takes the standard set)
 
 ### Phase 4: Advanced Features (v0.4.0+)
@@ -173,7 +173,7 @@ cf@r -e=rs main; cd@r src
 v0.1.0 (Current)
 ├── Core parsing & execution ✅
 ├── Basic IO commands ✅
-└── Logging & help system ✅
+└── Logging system ✅
 
 v0.2.x (Current)
 ├── Ratatui TUI script builder ✅
@@ -191,7 +191,7 @@ v0.3.0 (Current)
 ├── Package management (6 commands, npm/cargo/pip) ✅
 ├── Archive operations (4 commands) ✅
 ├── Text/content operations (5 commands) ✅
-└── Category-grouped help output ✅
+└── Category-grouped command list in the TUI ✅
 
 v0.4.0+ (2027+)
 ├── Conditional execution
@@ -293,10 +293,11 @@ cargo build --release
 ### First Run
 
 ```bash
-# See all available commands and scripts
-./target/release/SCCE help
+# Launch the interactive TUI (no arguments) — browse every command,
+# grouped by category, without memorizing the glyph syntax
+./target/release/SCCE
 
-# Create a file and directory chain (one-shot mode)
+# Or run a chain directly in one-shot mode
 ./target/release/SCCE "cf@r -e=rs main; cd@r src"
 
 # Verify
@@ -326,7 +327,7 @@ Esc/q never quits — they just step back one screen, so you can freely back out
 
 ## 📚 Command Reference
 
-All commands follow the same convention: directory-scoped commands take the standard `@r`/`@m`/CWD location set (skip it to default to CWD); commands that address a resource by name/id instead of a path (most Docker daemon commands) take none at all. Run `scce help` for this same list grouped and printed from the live registry.
+All commands follow the same convention: directory-scoped commands take the standard `@r`/`@m`/CWD location set (skip it to default to CWD); commands that address a resource by name/id instead of a path (most Docker daemon commands) take none at all. This same list, grouped by category, is browsable live in the TUI's command list (`scce` with no arguments).
 
 ### IO
 
@@ -562,7 +563,7 @@ reg.register(
 | Core engine | ✅ Stable | @current | Parsing, execution, logging |
 | IO commands | ✅ Stable | @current | cf, cd, rm, mv, cp all working |
 | TUI script builder | ✅ Stable | @current | Mode menu, command/location/flag/arg flow, chain execution & save |
-| Command categories | ✅ Stable | @current | 46 commands across IO/Git/Docker/Package/Archive/Text, grouped in `scce help` |
+| Command categories | ✅ Stable | @current | 46 commands across IO/Git/Docker/Package/Archive/Text, grouped in the TUI's command list |
 | Git commands | ✅ Stable | @current | 15 commands, `--no-pager` guarded |
 | Docker integration | ✅ Stable | @current | 11 commands, daemon- and directory-scoped |
 | Package management | ✅ Stable | @current | Auto-detects cargo/npm/pip |

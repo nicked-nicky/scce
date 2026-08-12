@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-08-12
+
+### Added
+- TUI command list now groups by category (mirrors the registry's `category` field): a non-selectable `── {Category} ──` header row is rendered whenever the category changes, while `↑`/`↓` navigation still moves only across real commands.
+
+### Removed
+- `scce help` / `scce h` one-shot CLI command, along with `ScceEngine::print_help()` and `CommandRegistry::print_list()` / `ScriptRegistry::print_list()`. Redundant now that the TUI already lists every command grouped by category — the one-shot CLI surface is now just "run a chain."
+
 ## [0.3.0] - 2026-08-12
 
 ### Added
