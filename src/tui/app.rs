@@ -1,3 +1,5 @@
+use std::{fs, path::PathBuf};
+
 use crossterm::event::KeyCode;
 
 use crate::{ast::parse_chain, context::EngineContext, engine::ScceEngine, registry::CommandRegistry};
@@ -5,13 +7,25 @@ use crate::{ast::parse_chain, context::EngineContext, engine::ScceEngine, regist
 /// Which screen of the builder is currently active.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
+    /// The upper layer: choose what kind of script to build, or exit.
+    ModeSelect,
     CommandList,
     LocationList,
     FlagMenu,
     FlagValue,
     ArgsInput,
     Review,
+    /// Collects name/glyph/description before writing a permanent script.
+    SaveMeta,
     Help,
+}
+
+/// What the chain being built is for: run once, or persist as a reusable
+/// script file. Chosen on the `ModeSelect` screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    OneTime,
+    Permanent,
 }
 
 /// A location option for the currently selected command (glyph already
@@ -156,6 +170,10 @@ fn split_args(input: &str) -> Vec<String> {
     tokens
 }
 
+/// Number of selectable rows on the `ModeSelect` screen (One-time,
+/// Permanent, Exit).
+const MODE_OPTIONS: usize = 3;
+
 pub struct App {
     /// Snapshot of every registered command, sorted for stable display.
     pub commands: Vec<CommandDef>,
@@ -163,6 +181,10 @@ pub struct App {
     pub previous_screen: Screen,
     pub should_quit: bool,
     pub status: Option<String>,
+
+    // -- Mode selection (the "upper layer") --
+    pub mode: Mode,
+    pub mode_index: usize,
 
     // -- Command selection --
     pub command_index: usize,
@@ -187,16 +209,25 @@ pub struct App {
     // -- Chain / review --
     pub chain: Vec<BuiltCommand>,
     pub review_index: usize,
+
+    // -- Permanent script metadata (SaveMeta screen) --
+    /// 0 = name, 1 = glyph, 2 = description.
+    pub save_field: usize,
+    pub save_name: String,
+    pub save_glyph: String,
+    pub save_description: String,
 }
 
 impl App {
     pub fn new(registry: &CommandRegistry) -> Self {
         Self {
             commands: snapshot_commands(registry),
-            screen: Screen::CommandList,
-            previous_screen: Screen::CommandList,
+            screen: Screen::ModeSelect,
+            previous_screen: Screen::ModeSelect,
             should_quit: false,
             status: None,
+            mode: Mode::OneTime,
+            mode_index: 0,
             command_index: 0,
             current: None,
             draft: BuiltCommand::default(),
@@ -207,18 +238,83 @@ impl App {
             input: String::new(),
             chain: Vec::new(),
             review_index: 0,
+            save_field: 0,
+            save_name: String::new(),
+            save_glyph: String::new(),
+            save_description: String::new(),
         }
     }
 
     pub fn on_key(&mut self, engine: &ScceEngine, ctx: &EngineContext, key: KeyCode) {
         match self.screen {
+            Screen::ModeSelect => self.on_key_mode_select(key),
             Screen::CommandList => self.on_key_command_list(key),
             Screen::LocationList => self.on_key_location_list(key),
             Screen::FlagMenu => self.on_key_flag_menu(key),
             Screen::FlagValue => self.on_key_flag_value(key),
             Screen::ArgsInput => self.on_key_args_input(key),
             Screen::Review => self.on_key_review(key, engine, ctx),
+            Screen::SaveMeta => self.on_key_save_meta(key, ctx),
             Screen::Help => self.on_key_help(key),
+        }
+    }
+
+    /// Clears everything about the chain currently being built (and any
+    /// half-filled permanent-script metadata), without touching `mode` or
+    /// leaving the app. Called after a chain is successfully executed or
+    /// saved, so the builder is ready for the next one instead of getting
+    /// stuck mid-flow.
+    fn reset_builder(&mut self) {
+        self.chain.clear();
+        self.draft = BuiltCommand::default();
+        self.current = None;
+        self.command_index = 0;
+        self.location_index = 0;
+        self.flag_index = 0;
+        self.flag_states.clear();
+        self.pending_flag = None;
+        self.input.clear();
+        self.review_index = 0;
+        self.save_field = 0;
+        self.save_name.clear();
+        self.save_glyph.clear();
+        self.save_description.clear();
+    }
+
+    // ---- ModeSelect (upper layer) ----
+
+    fn on_key_mode_select(&mut self, key: KeyCode) {
+        match key {
+            KeyCode::Up | KeyCode::Char('k') => {
+                if self.mode_index > 0 {
+                    self.mode_index -= 1;
+                }
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                if self.mode_index + 1 < MODE_OPTIONS {
+                    self.mode_index += 1;
+                }
+            }
+            KeyCode::Enter => match self.mode_index {
+                0 => {
+                    self.mode = Mode::OneTime;
+                    self.status = None;
+                    self.screen = Screen::CommandList;
+                }
+                1 => {
+                    self.mode = Mode::Permanent;
+                    self.status = None;
+                    self.screen = Screen::CommandList;
+                }
+                _ => self.should_quit = true,
+            },
+            KeyCode::Char('?') => {
+                self.previous_screen = Screen::ModeSelect;
+                self.screen = Screen::Help;
+            }
+            // This is the only place that actually quits the program.
+            KeyCode::Char('q') => self.should_quit = true,
+            _ => {}
         }
     }
 
@@ -245,7 +341,9 @@ impl App {
                 self.previous_screen = Screen::CommandList;
                 self.screen = Screen::Help;
             }
-            KeyCode::Char('q') | KeyCode::Esc => self.should_quit = true,
+            // Esc/q never quits the program from here — it just steps back
+            // up to the mode menu. The in-progress chain (if any) is kept.
+            KeyCode::Esc | KeyCode::Char('q') => self.screen = Screen::ModeSelect,
             _ => {}
         }
     }
@@ -307,11 +405,10 @@ impl App {
                 };
                 self.begin_flags(&def);
             }
-            KeyCode::Esc => {
+            KeyCode::Esc | KeyCode::Char('q') => {
                 self.current = None;
                 self.screen = Screen::CommandList;
             }
-            KeyCode::Char('q') => self.should_quit = true,
             _ => {}
         }
     }
@@ -362,7 +459,7 @@ impl App {
                 }
             }
             KeyCode::Tab | KeyCode::Char('n') => self.finish_flags(&def),
-            KeyCode::Esc => {
+            KeyCode::Esc | KeyCode::Char('q') => {
                 if def.locations.is_empty() {
                     self.current = None;
                     self.screen = Screen::CommandList;
@@ -370,7 +467,6 @@ impl App {
                     self.screen = Screen::LocationList;
                 }
             }
-            KeyCode::Char('q') => self.should_quit = true,
             _ => {}
         }
     }
@@ -476,12 +572,24 @@ impl App {
                 self.review_index = 0;
                 self.status = Some("Chain cleared.".to_string());
             }
-            KeyCode::Char('e') => self.execute_chain(engine, ctx),
+            KeyCode::Char('e') if self.mode == Mode::OneTime => self.execute_chain(engine, ctx),
+            KeyCode::Char('s') if self.mode == Mode::Permanent => {
+                if self.chain.is_empty() {
+                    self.status = Some("Chain is empty — add a command first ('a').".to_string());
+                } else {
+                    self.status = None;
+                    self.save_field = 0;
+                    self.screen = Screen::SaveMeta;
+                }
+            }
             KeyCode::Char('?') => {
                 self.previous_screen = Screen::Review;
                 self.screen = Screen::Help;
             }
-            KeyCode::Char('q') | KeyCode::Esc => self.should_quit = true,
+            // Back to the mode menu — never quits the program outright.
+            // The chain is intentionally kept so switching mode doesn't
+            // throw away work in progress.
+            KeyCode::Esc | KeyCode::Char('q') => self.screen = Screen::ModeSelect,
             _ => {}
         }
     }
@@ -502,13 +610,111 @@ impl App {
         match parse_chain(&script) {
             Ok(parsed) => match engine.execute_chain(ctx, &parsed) {
                 Ok(_) => {
+                    // Success: the chain has done its job, so reset the
+                    // builder and drop back to the mode menu rather than
+                    // leaving a stale, already-run chain on screen.
+                    self.reset_builder();
                     self.status = Some(format!("Executed: {}", script));
-                    self.chain.clear();
-                    self.review_index = 0;
+                    self.screen = Screen::ModeSelect;
                 }
                 Err(e) => self.status = Some(format!("Execution error: {:?}", e)),
             },
             Err(e) => self.status = Some(format!("Parse error: {:?}", e)),
+        }
+    }
+
+    // ---- SaveMeta ----
+
+    fn on_key_save_meta(&mut self, key: KeyCode, ctx: &EngineContext) {
+        match key {
+            KeyCode::Char(c) => self.save_field_buffer_mut().push(c),
+            KeyCode::Backspace => {
+                self.save_field_buffer_mut().pop();
+            }
+            KeyCode::Tab | KeyCode::Down => {
+                if self.save_field < 2 {
+                    self.save_field += 1;
+                }
+            }
+            KeyCode::BackTab | KeyCode::Up => {
+                if self.save_field > 0 {
+                    self.save_field -= 1;
+                }
+            }
+            KeyCode::Enter => {
+                if self.save_field < 2 {
+                    self.save_field += 1;
+                } else {
+                    self.save_script(ctx);
+                }
+            }
+            // Cancel back to Review; the chain itself is untouched.
+            KeyCode::Esc => self.screen = Screen::Review,
+            _ => {}
+        }
+    }
+
+    fn save_field_buffer_mut(&mut self) -> &mut String {
+        match self.save_field {
+            0 => &mut self.save_name,
+            1 => &mut self.save_glyph,
+            _ => &mut self.save_description,
+        }
+    }
+
+    /// Writes the current chain to a standalone `.scce` script file under
+    /// `<project_root>/scripts/<glyph>.scce`. This is a simple, hand-rolled
+    /// key: value format (no extra dependency needed) that mirrors the
+    /// `ScceScript` fields already used for compiled-in scripts, so it can
+    /// be read back or promoted into `scripts.rs` by hand later.
+    fn save_script(&mut self, ctx: &EngineContext) {
+        let glyph = self.save_glyph.trim().to_string();
+        if glyph.is_empty() {
+            self.status = Some("Glyph is required to save a script.".to_string());
+            return;
+        }
+
+        if self.chain.is_empty() {
+            self.status = Some("Chain is empty — add a command first ('a').".to_string());
+            return;
+        }
+
+        let name = self.save_name.trim();
+        let name = if name.is_empty() { glyph.as_str() } else { name };
+        let description = self.save_description.trim();
+
+        let body = self
+            .chain
+            .iter()
+            .map(BuiltCommand::to_syntax)
+            .collect::<Vec<_>>()
+            .join("; ");
+
+        let mut dir = PathBuf::from(&ctx.project_root);
+        dir.push("scripts");
+
+        if let Err(e) = fs::create_dir_all(&dir) {
+            self.status = Some(format!("Failed to create scripts directory: {}", e));
+            return;
+        }
+
+        let mut path = dir.join(&glyph);
+        path.set_extension("scce");
+
+        let contents = format!(
+            "name: {name}\nglyph: {glyph}\ndescription: {description}\nbody: {body}\n"
+        );
+
+        match fs::write(&path, contents) {
+            Ok(_) => {
+                let saved_at = path.display().to_string();
+                // Success: the script has been written to disk, so reset
+                // the builder and drop back to the mode menu.
+                self.reset_builder();
+                self.status = Some(format!("Saved script to {}", saved_at));
+                self.screen = Screen::ModeSelect;
+            }
+            Err(e) => self.status = Some(format!("Failed to write script file: {}", e)),
         }
     }
 

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.1] - 2026-08-12
+
+### Added
+- Mode menu (the "upper layer" of the TUI): choose between a one-time script (build and run immediately) or a permanent script (build, then save to a file), or exit.
+- Permanent scripts: a `SaveMeta` screen collects name, glyph, and description, then writes a `scripts/<glyph>.scce` file (simple `key: value` format mirroring `ScceScript`'s fields).
+- Non-exiting navigation model: Esc/q now step back one screen everywhere instead of quitting; the mode menu's "Exit" (or `q` there) is the only way to quit SCCE.
+- Auto-reset: after a chain executes successfully or a script is saved, the builder clears itself and returns to the mode menu instead of leaving a stale, already-finished chain on screen.
+
 ## [0.2.0] - 2026-08-12
 
 ### Added

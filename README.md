@@ -4,7 +4,7 @@
 ![License](https://shields.io/badge/License-MIT-blue)
 ![Status](https://shields.io/badge/Status-Alpha-orange)
 ![Build](https://shields.io/badge/Build-Passing-success)
-![Version](https://shields.io/badge/Version-0.2.0-lightgrey)
+![Version](https://shields.io/badge/Version-0.2.1-lightgrey)
 
 > **A hyper-compact script automation engine for developers.** Define commands once, chain them densely, execute everywhere. Built for IDE integration and CLI-driven scripting.
 
@@ -128,13 +128,18 @@ cf@r -e=rs main; cd@r src
 - ✅ Hierarchical logging system
 - ✅ Help/introspection output
 
-### Phase 2: Interactive CLI (v0.2.0 — Current)
+### Phase 2: Interactive CLI (v0.2.1 — Current)
 - ✅ Ratatui-based TUI script builder (`scce` with no arguments)
+- ✅ Mode menu (the "upper layer"): one-time script, permanent script, or exit
 - ✅ Guided command selection → location selection → flag add/edit → arguments
-- ✅ Chain review screen: add, delete, clear, and execute multi-command chains
+- ✅ Chain review screen: add, delete, clear, and execute/save multi-command chains
 - ✅ In-place flag values (`-e=val`) and boolean flags, toggled per command
+- ✅ Permanent scripts: fill in name/glyph/description, get a `.scce` file on disk
+- ✅ Non-exiting navigation: Esc/q always steps back one screen; only the mode
+  menu's "Exit" quits. The builder auto-resets to the mode menu after a
+  successful execute or save instead of getting stuck
 - 🔄 Placeholder substitution interface
-- 🔄 Script persistence (save a built chain to disk, reload it later)
+- 🔄 Loading a saved `.scce` script back into the builder or engine
 - 🔄 Execution history & dry-run mode
 
 ### Phase 3: Command Expansion (v0.3.0)
@@ -161,12 +166,15 @@ v0.1.0 (Current)
 ├── Basic IO commands ✅
 └── Logging & help system ✅
 
-v0.2.0 (Current)
+v0.2.x (Current)
 ├── Ratatui TUI script builder ✅
+├── Mode menu: one-time vs. permanent script, exit ✅
 ├── Command/location/flag/argument selection flow ✅
-├── Chain review, edit & execution ✅
+├── Chain review, edit, execution & save ✅
+├── Permanent scripts saved as .scce files ✅
+├── Non-exiting navigation with auto-reset after run/save ✅
 ├── Placeholder system (in progress)
-└── Script persistence (in progress)
+└── Loading saved scripts back into the builder (in progress)
 
 v0.3.0 (Q4 2026)
 ├── Git command suite
@@ -289,7 +297,15 @@ Running the binary with **no arguments** launches the interactive script builder
 ./target/release/SCCE
 ```
 
-Walk through: select a command → pick a location (if the command supports one) → toggle/add flags (with values, e.g. `-e=rs`) → type arguments → land on the chain review screen, where you can add more commands, delete or clear entries, and execute the whole chain. Press `?` on the command list or review screen for the full keybinding cheat sheet.
+You land on the mode menu first — the upper layer of the builder:
+
+- **One-time script** — build a chain and run it immediately; nothing is saved.
+- **Permanent script** — build a chain, then fill in a name, glyph, and description to receive a reusable `scripts/<glyph>.scce` file.
+- **Exit** — the only action that actually quits SCCE.
+
+From there: select a command → pick a location (if the command supports one) → toggle/add flags (with values, e.g. `-e=rs`) → type arguments → land on the chain review screen, where you can add more commands, delete or clear entries, and either execute (one-time) or save (permanent) the chain.
+
+Esc/q never quits — they just step back one screen, so you can freely back out of a command or switch modes without losing the program. Once a chain is executed or a script is saved, the builder resets itself and drops you back on the mode menu, ready to build the next one. Press `?` on most screens for the full keybinding cheat sheet.
 
 ---
 
@@ -432,9 +448,9 @@ registry.register(
 |-----------|--------|-------|-------|
 | Core engine | ✅ Stable | @current | Parsing, execution, logging |
 | IO commands | ✅ Stable | @current | cf, cd, rm, mv, cp all working |
-| TUI script builder | ✅ Stable | @current | Command/location/flag/arg flow + chain execution |
+| TUI script builder | ✅ Stable | @current | Mode menu, command/location/flag/arg flow, chain execution & save |
 | Placeholder system | 📋 Design | — | Spec complete, awaiting implementation |
-| Script persistence | 📋 Design | — | Save/load built chains to disk |
+| Script loading | 📋 Design | — | Reading saved .scce files back into the builder/engine |
 | Git commands | 📋 Design | — | Spec complete, awaiting implementation |
 | Docker integration | 📋 Design | — | Planned for v0.3.0 |
 | Tests | ❌ Missing | — | High priority for v0.3.0 |
