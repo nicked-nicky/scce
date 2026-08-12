@@ -9,6 +9,7 @@ mod errors;
 mod logger;
 mod registry;
 mod scripts;
+mod tui;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -25,9 +26,8 @@ fn main() {
         }
 
         cli::run(&engine, &ctx, &input);
-    } else {
-        println!("Ray IDE SCCE Interactive CLI is not yet implemented.");
-        println!("Usage: scce <command_string>");
-        println!("       scce help");
+    } else if let Err(e) = tui::run(&engine, &ctx) {
+        eprintln!("[SCCE Error] Interactive CLI failed: {}", e);
+        std::process::exit(1);
     }
 }

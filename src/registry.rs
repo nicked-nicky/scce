@@ -60,6 +60,16 @@ impl CommandRegistry {
         self.handlers.get(action)
     }
 
+    /// Returns all registered commands sorted alphabetically by glyph.
+    /// Used by consumers (e.g. the interactive CLI) that need stable ordering
+    /// for display, since the underlying map has none.
+    pub fn all(&self) -> Vec<(&'static str, &CommandDefinition)> {
+        let mut entries: Vec<(&'static str, &CommandDefinition)> =
+            self.handlers.iter().map(|(glyph, def)| (*glyph, def)).collect();
+        entries.sort_by_key(|(glyph, _)| *glyph);
+        entries
+    }
+
     pub fn print_list(&self) {
         if self.handlers.is_empty() {
             println!("No commands available");
@@ -107,6 +117,14 @@ impl ScriptRegistry {
 
     pub fn get(&self, glyph: &str) -> Option<&ScceScript> {
         self.scripts.get(glyph)
+    }
+
+    /// Returns all registered scripts sorted alphabetically by glyph.
+    pub fn all(&self) -> Vec<(&'static str, &ScceScript)> {
+        let mut entries: Vec<(&'static str, &ScceScript)> =
+            self.scripts.iter().map(|(glyph, script)| (*glyph, script)).collect();
+        entries.sort_by_key(|(glyph, _)| *glyph);
+        entries
     }
 
     pub fn print_list(&self) {
