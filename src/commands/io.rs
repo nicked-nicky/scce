@@ -1,68 +1,14 @@
-use std::{fs, path::PathBuf};
+use std::fs;
 
 use crate::{
-    ast::Command, context::EngineContext, errors::ScceError, log_debug, log_error, log_info,
-    log_warn, logger::Logger,
+    ast::Command,
+    commands::shared::{common_locations, ensure_parents, resolve_base_dir},
+    context::EngineContext,
+    errors::ScceError,
+    log_error, log_info,
 };
 
-// Common Helpers
-
-fn resolve_base_dir(ctx: &EngineContext, cmd: &Command) -> PathBuf {
-    log_debug!(ctx.logger, 0, "{:?}", cmd.args);
-    log_info!(ctx.logger, 2, "Resolving location flag");
-    match cmd.location().unwrap_or("") {
-        "r" => {
-            log_info!(
-                ctx.logger,
-                3,
-                "Location is set to project root, using path from context"
-            );
-            PathBuf::from(&ctx.project_root)
-        }
-        "m" => {
-            if let Some(path) = cmd.args.last()
-                && cmd.args.len() > 1
-            {
-                log_info!(
-                    ctx.logger,
-                    3,
-                    "Location is set to manual, using path from argument"
-                );
-                PathBuf::from(path)
-            } else {
-                log_warn!(
-                    ctx.logger,
-                    3,
-                    "Location is set to manual, path is not provided, using CWD"
-                );
-                PathBuf::from(".")
-            }
-        }
-        _ => {
-            log_info!(ctx.logger, 3, "Location is unset, using CWD");
-            PathBuf::from(".")
-        }
-    }
-}
-
-fn ensure_parents(path: &PathBuf, cmd: &Command, logger: &Logger) -> Result<(), ScceError> {
-    if cmd.has_flag("p") {
-        log_info!(logger, 2, "Resolving flag 'p'");
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|e| {
-                let msg = format!("Failed to create parent dirs: {}", e);
-                log_error!(logger, 2, "{}", msg);
-                ScceError::ExecutionFailed(msg)
-            })?;
-        }
-        log_info!(
-            logger,
-            2,
-            "Flag 'p' resolved, parent directories are ensured."
-        );
-    }
-    Ok(())
-}
+const CATEGORY: &str = "IO";
 
 // Handlers
 
@@ -209,26 +155,6 @@ fn handle_copy(ctx: &EngineContext, cmd: &Command) -> Result<(), ScceError> {
 }
 
 // Wiring and registering all handlers
-
-fn common_locations() -> Vec<crate::registry::LocationDefinition> {
-    use crate::registry::LocationDefinition;
-    vec![
-        LocationDefinition {
-            glyph: "@r",
-            description: "Project root (from context)",
-        },
-        LocationDefinition {
-            glyph: "@m",
-            description: "Manual path (last argument)",
-        },
-        LocationDefinition {
-            glyph: "unset",
-            description: "When unset, location is defaulted to CWD",
-        },
-    ]
-}
-
-// Wiring and registering all handlers
 pub fn register(reg: &mut crate::registry::CommandRegistry) {
     use crate::registry::FlagDefinition;
 
@@ -239,6 +165,7 @@ pub fn register(reg: &mut crate::registry::CommandRegistry) {
         "cf",
         handle_create_file,
         "Create a new file",
+        CATEGORY,
         locs.clone(),
         vec![
             FlagDefinition {
@@ -257,6 +184,7 @@ pub fn register(reg: &mut crate::registry::CommandRegistry) {
         "cd",
         handle_create_folder,
         "Create a new directory",
+        CATEGORY,
         locs.clone(),
         vec![FlagDefinition {
             glyph: "p",
@@ -269,6 +197,7 @@ pub fn register(reg: &mut crate::registry::CommandRegistry) {
         "rm",
         handle_remove,
         "Remove a file/directory",
+        CATEGORY,
         locs.clone(),
         vec![], // No flags currently implemented for remove
     );
@@ -278,6 +207,7 @@ pub fn register(reg: &mut crate::registry::CommandRegistry) {
         "mv",
         handle_move,
         "Move a file/directory",
+        CATEGORY,
         locs.clone(),
         vec![FlagDefinition {
             glyph: "p",
@@ -290,6 +220,7 @@ pub fn register(reg: &mut crate::registry::CommandRegistry) {
         "cp",
         handle_copy,
         "Copy a file/directory",
+        CATEGORY,
         locs.clone(),
         vec![FlagDefinition {
             glyph: "p",

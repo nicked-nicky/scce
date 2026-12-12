@@ -1,0 +1,6 @@
+name: Docker Build and Run
+glyph: dbr
+description: Build a Docker image and run it, forwarding a port
+body: db -t={{tag}}; dr -d -n={{tag}} -p={{port}} {{tag}}
+tag: Image tag and container name to use
+port: Host:container port mapping, e.g. 8080:3000

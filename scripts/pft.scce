@@ -1,0 +1,5 @@
+name: Run Filtered Tests
+glyph: pft
+description: Run the project's test suite filtered by a name or pattern
+body: pt "-w={{pattern}}"
+pattern: Test name or pattern to filter by, e.g. a function name substring

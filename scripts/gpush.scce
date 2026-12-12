@@ -1,0 +1,5 @@
+name: Git Quick Push
+glyph: gpush
+description: Stage everything, commit with a message, and push to origin
+body: ga -A; gc "-m={{message}}"; gp -r=origin
+message: The commit message to use

@@ -147,10 +147,27 @@ fn clean_token(token: &str) -> &str {
     }
 }
 
-#[derive(Debug, PartialEq)]
+/// A named description for one `{{placeholder}}` used somewhere in a
+/// script's `body`. Purely documentation for humans/tooling (e.g. what the
+/// TUI shows as a field label when prompting for a value) — which
+/// placeholders a script actually *has* is always derived by scanning
+/// `body` itself, so a missing or stale entry here can never desync from
+/// what actually executes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaceholderDefinition {
+    pub name: String,
+    pub description: String,
+}
+
+/// A reusable command chain, loaded from a `.scce` file (see `scripts.rs`)
+/// rather than hardcoded — scripts are meant to be as data-driven as
+/// commands are. `body` is the raw SCCE syntax string, re-parsed via
+/// `parse_chain` on every invocation, same as any other chain.
+#[derive(Debug, Clone, PartialEq)]
 pub struct ScceScript {
-    pub name: &'static str,
-    pub glyph: &'static str,
-    pub description: &'static str,
-    pub body: &'static str,
+    pub name: String,
+    pub glyph: String,
+    pub description: String,
+    pub body: String,
+    pub placeholders: Vec<PlaceholderDefinition>,
 }

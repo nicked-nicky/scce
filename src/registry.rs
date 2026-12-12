@@ -22,6 +22,11 @@ pub struct LocationDefinition {
 pub struct CommandDefinition {
     pub handler: CommandHandler,
     pub description: &'static str,
+    /// Which domain this command belongs to (e.g. "IO", "Git", "Docker").
+    /// Set once per file at registration time — every `register()` call in
+    /// a given `commands/*.rs` module passes the same value — and used to
+    /// group the TUI's command list as the command roster grows.
+    pub category: &'static str,
     pub locations: Vec<LocationDefinition>,
     pub flags: Vec<FlagDefinition>,
 }
@@ -42,6 +47,7 @@ impl CommandRegistry {
         action: &'static str,
         handler: CommandHandler,
         desc: &'static str,
+        category: &'static str,
         locations: Vec<LocationDefinition>,
         flags: Vec<FlagDefinition>,
     ) {
@@ -50,6 +56,7 @@ impl CommandRegistry {
             CommandDefinition {
                 handler,
                 description: desc,
+                category,
                 locations,
                 flags,
             },
@@ -60,38 +67,19 @@ impl CommandRegistry {
         self.handlers.get(action)
     }
 
-    pub fn print_list(&self) {
-        if self.handlers.is_empty() {
-            println!("No commands available");
-            return;
-        }
-
-        println!("\n--- Available Commands ---");
-        for (glyph, def) in &self.handlers {
-            println!("  {:<5} : {}", glyph, def.description);
-
-            // Only print locations if they exist
-            if !def.locations.is_empty() {
-                println!("        Locations:");
-                for loc in &def.locations {
-                    println!("          {:<5} : {}", loc.glyph, loc.description);
-                }
-            }
-
-            // Print the newly added flags!
-            if !def.flags.is_empty() {
-                println!("        Flags:");
-                for flag in &def.flags {
-                    println!("          -{:<5} : {}", flag.glyph, flag.description);
-                }
-            }
-            println!(); // Empty line for readability between commands
-        }
+    /// Returns all registered commands sorted alphabetically by glyph.
+    /// Used by consumers (e.g. the interactive CLI) that need stable ordering
+    /// for display, since the underlying map has none.
+    pub fn all(&self) -> Vec<(&'static str, &CommandDefinition)> {
+        let mut entries: Vec<(&'static str, &CommandDefinition)> =
+            self.handlers.iter().map(|(glyph, def)| (*glyph, def)).collect();
+        entries.sort_by_key(|(glyph, _)| *glyph);
+        entries
     }
 }
 
 pub struct ScriptRegistry {
-    scripts: HashMap<&'static str, ScceScript>,
+    scripts: HashMap<String, ScceScript>,
 }
 
 impl ScriptRegistry {
@@ -102,24 +90,21 @@ impl ScriptRegistry {
     }
 
     pub fn register(&mut self, script: ScceScript) {
-        self.scripts.insert(script.glyph, script);
+        self.scripts.insert(script.glyph.clone(), script);
     }
 
     pub fn get(&self, glyph: &str) -> Option<&ScceScript> {
         self.scripts.get(glyph)
     }
 
-    pub fn print_list(&self) {
-        if self.scripts.len() == 0 {
-            println!("No scripts available");
-            return;
-        }
-        println!("\n--- Available Scripts ---");
-        for (_, script) in &self.scripts {
-            println!(
-                "  {:<5} : {} ({})",
-                script.glyph, script.name, script.description
-            );
-        }
+    /// Returns all registered scripts sorted alphabetically by glyph.
+    pub fn all(&self) -> Vec<(&str, &ScceScript)> {
+        let mut entries: Vec<(&str, &ScceScript)> = self
+            .scripts
+            .iter()
+            .map(|(glyph, script)| (glyph.as_str(), script))
+            .collect();
+        entries.sort_by_key(|(glyph, _)| *glyph);
+        entries
     }
 }
