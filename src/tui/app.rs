@@ -677,8 +677,9 @@ impl App {
     /// Writes the current chain to a standalone `.scce` script file under
     /// `<project_root>/scripts/<glyph>.scce`. This is a simple, hand-rolled
     /// key: value format (no extra dependency needed) that mirrors the
-    /// `ScceScript` fields already used for compiled-in scripts, so it can
-    /// be read back or promoted into `scripts.rs` by hand later.
+    /// `ScceScript` fields — `src/scripts.rs` scans this same folder at
+    /// startup, so anything saved here is picked back up automatically on
+    /// the next run.
     fn save_script(&mut self, ctx: &EngineContext) {
         let glyph = self.save_glyph.trim().to_string();
         if glyph.is_empty() {

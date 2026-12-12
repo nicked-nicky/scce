@@ -1,0 +1,4 @@
+name: Setup Project
+glyph: sp
+description: Sets up the basic project structure
+body: cd@r "src" ; cf@r -e=rs "main"

@@ -14,8 +14,8 @@ mod tui;
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
-    let engine = ScceEngine::new();
     let ctx = EngineContext::new();
+    let engine = ScceEngine::new(&ctx);
 
     if args.len() > 1 {
         let input = args[1..].join(" ");

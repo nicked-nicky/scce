@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Disk-backed scripts: `src/scripts.rs` now scans each configured folder for `*.scce` files at startup instead of registering a compiled-in example. Files are flat `key: value` records — four reserved keys (`name`, `glyph`, `description`, `body`), and any other key documents a `{{placeholder}}` used in `body`. Files already written by the TUI's "save as permanent script" flow load unchanged.
+- `EngineContext::scripts_folders` (defaults to `["scripts"]`; relative entries resolve against `project_root`, absolute ones are used as-is) so an IDE or a project with its own layout can point the loader at extra folders.
+- `ScceScript::placeholders` and `PlaceholderDefinition`, giving every placeholder a human-readable description alongside its name.
+- `scripts/` sample scripts: `dbr`, `gpush`, `newmod`, `pft`, `sp`.
+
+### Changed
+- `ScceEngine::new` now takes `&EngineContext`, so script loading has somewhere to read its folder configuration from.
+- `ScceScript` and `ScriptRegistry` now own `String`s rather than `&'static str`, so runtime-loaded scripts share one type with everything else.
+- A malformed `.scce` file is skipped with a warning instead of aborting the whole scan; a missing scripts folder is logged at debug level only.
+
+### Known limitations
+- Placeholder substitution is not implemented yet: `{{...}}` in a body is passed through verbatim, and arguments supplied to a script invocation are not forwarded. Loading saved scripts back into the TUI builder is also still pending.
+
 ## [0.3.1] - 2026-08-12
 
 ### Added

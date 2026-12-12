@@ -103,17 +103,23 @@ Flags modify command behavior using `-name=value` syntax:
 Note the last one: the tokenizer treats a quoted span as *everything between the quotes*, full stop — it doesn't glue a preceding `-m=` onto it. So a flag value with spaces needs the whole `-flag=value` wrapped in quotes (`"-m=Commit message"`), not just the value (`-m="Commit message"`, which silently drops the `-m=` and leaves "Commit message" as a stray positional argument).
 
 ### 5. Placeholders & Templates
-Scripts can embed **dynamic placeholders** (prefixed with `$`) to create reusable templates:
+Scripts can embed **dynamic placeholders** (written `{{NAME}}`) to create reusable templates. In a `.scce` file, a key matching a placeholder name documents it:
 
 ```
 # Template script with placeholders
-cf@r -e=${FILE_EXT} ${FILENAME}; cd@r ${TARGET_DIR}
+body: cf@r -e={{FILE_EXT}} {{FILENAME}}; cd@r {{TARGET_DIR}}
+FILE_EXT: File extension, e.g. rs
+FILENAME: File name, e.g. main
+TARGET_DIR: Directory to create
 
 # Substitution at runtime
 {FILE_EXT: "rs", FILENAME: "main", TARGET_DIR: "src"}
 ↓
 cf@r -e=rs main; cd@r src
 ```
+
+> ⚠️ The definitions are loaded, but substitution itself is not implemented
+> yet — bodies currently run with the `{{...}}` text intact.
 
 **Benefits:**
 - One template, infinite instances
@@ -143,8 +149,9 @@ cf@r -e=rs main; cd@r src
 - ✅ Non-exiting navigation: Esc/q always steps back one screen; only the mode
   menu's "Exit" quits. The builder auto-resets to the mode menu after a
   successful execute or save instead of getting stuck
-- 🔄 Placeholder substitution interface
-- 🔄 Loading a saved `.scce` script back into the builder or engine
+- ✅ Loading saved `.scce` scripts from disk into the engine at startup
+- 🔄 Placeholder substitution (definitions are loaded; substitution not applied yet)
+- 🔄 Loading a saved `.scce` script back into the builder
 - 🔄 Execution history & dry-run mode
 
 ### Phase 3: Command Expansion (v0.3.0 — Current)
@@ -182,6 +189,7 @@ v0.2.x (Current)
 ├── Chain review, edit, execution & save ✅
 ├── Permanent scripts saved as .scce files ✅
 ├── Non-exiting navigation with auto-reset after run/save ✅
+├── Loading saved `.scce` scripts from disk at startup ✅
 ├── Placeholder system (in progress)
 └── Loading saved scripts back into the builder (in progress)
 
@@ -226,7 +234,7 @@ src/
 │   ├── mod.rs       # Terminal setup/teardown + event loop
 │   ├── app.rs       # State machine: command → location → flags → args → chain
 │   └── ui.rs        # Ratatui rendering for each screen
-├── scripts.rs       # Built-in compiled scripts
+├── scripts.rs       # `.scce` loader: scans scripts/ folders and registers scripts
 ├── logger.rs        # Hierarchical logging with macros
 └── errors.rs         # Error types & propagation
 ```
@@ -438,29 +446,26 @@ scce "pi; pt"
 ```
 
 ### Example 5: Template Script with Placeholders
-**Script file (my-project-init.scce):**
-```json
-{
-  "name": "create-rs-project",
-  "body": "cf@r -e=toml Cargo; cf@r -e=rs ${MAIN_FILE}; cd@r src; cf lib",
-  "placeholders": [
-    {
-      "name": "MAIN_FILE",
-      "default": "main",
-      "description": "Name of main entry point (without extension)"
-    }
-  ]
-}
+Scripts are flat `key: value` files under `scripts/`, picked up automatically at
+startup and invoked by glyph like any built-in command.
+
+**Script file (`scripts/rust-init.scce`):**
+```
+name: Rust Init
+glyph: rinit
+description: Create a Rust project skeleton
+body: cf@r -e=toml "Cargo"; cf@r -e=rs "{{MAIN_FILE}}"; cd@r "src"
+MAIN_FILE: Entry point name, without extension
 ```
 
 **Execution:**
 ```bash
-# Using default placeholder value
-scce run my-project-init.scce
-
-# Override placeholder
-scce run my-project-init.scce --MAIN_FILE=bin
+scce "rinit"
 ```
+
+> Placeholder definitions are loaded and available as metadata, but
+> `{{...}}` substitution is not implemented yet — bodies currently run
+> verbatim, so this example is illustrative of the file format only.
 
 ### Example 6: IDE Integration (Conceptual)
 ```python
@@ -569,8 +574,8 @@ reg.register(
 | Package management | ✅ Stable | @current | Auto-detects cargo/npm/pip |
 | Archive commands | ✅ Stable | @current | zip/unzip/tar wrappers |
 | Text commands | ✅ Stable | @current | Native `std::fs`, no external deps |
-| Placeholder system | 📋 Design | — | Spec complete, awaiting implementation |
-| Script loading | 📋 Design | — | Reading saved .scce files back into the builder/engine |
+| Placeholder system | 🔶 Partial | — | Definitions parsed from `.scce` files; substitution not implemented |
+| Script loading | ✅ Stable | @current | `scripts/*.scce` scanned at startup, invoked by glyph in a chain |
 | Tests | ❌ Missing | — | High priority for v0.4.0 |
 
 ---

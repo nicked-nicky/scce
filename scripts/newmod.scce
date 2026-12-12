@@ -1,0 +1,5 @@
+name: New Rust Module
+glyph: newmod
+description: Create a new module file under src/ and wire it into main.rs
+body: cf@r -e=rs "{{module}}"; ap@r "main.rs" "mod {{module}};"
+module: Name of the new module (no extension)

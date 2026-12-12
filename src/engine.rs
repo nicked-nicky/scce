@@ -11,12 +11,16 @@ pub struct ScceEngine {
 }
 
 impl ScceEngine {
-    pub fn new() -> Self {
+    /// Builds the engine, registering compiled-in commands and scanning
+    /// `ctx.scripts_folders` for `.scce` scripts. Takes `ctx` up front
+    /// (rather than being context-free) specifically so script loading has
+    /// somewhere to read its folder configuration from.
+    pub fn new(ctx: &EngineContext) -> Self {
         let mut commands = CommandRegistry::new();
         let mut scripts = ScriptRegistry::new();
 
         crate::commands::register_all(&mut commands);
-        crate::scripts::register_all(&mut scripts);
+        crate::scripts::load_all(&mut scripts, ctx);
 
         Self { commands, scripts }
     }

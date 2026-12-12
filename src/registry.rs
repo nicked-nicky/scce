@@ -79,7 +79,7 @@ impl CommandRegistry {
 }
 
 pub struct ScriptRegistry {
-    scripts: HashMap<&'static str, ScceScript>,
+    scripts: HashMap<String, ScceScript>,
 }
 
 impl ScriptRegistry {
@@ -90,7 +90,7 @@ impl ScriptRegistry {
     }
 
     pub fn register(&mut self, script: ScceScript) {
-        self.scripts.insert(script.glyph, script);
+        self.scripts.insert(script.glyph.clone(), script);
     }
 
     pub fn get(&self, glyph: &str) -> Option<&ScceScript> {
@@ -98,9 +98,12 @@ impl ScriptRegistry {
     }
 
     /// Returns all registered scripts sorted alphabetically by glyph.
-    pub fn all(&self) -> Vec<(&'static str, &ScceScript)> {
-        let mut entries: Vec<(&'static str, &ScceScript)> =
-            self.scripts.iter().map(|(glyph, script)| (*glyph, script)).collect();
+    pub fn all(&self) -> Vec<(&str, &ScceScript)> {
+        let mut entries: Vec<(&str, &ScceScript)> = self
+            .scripts
+            .iter()
+            .map(|(glyph, script)| (glyph.as_str(), script))
+            .collect();
         entries.sort_by_key(|(glyph, _)| *glyph);
         entries
     }
